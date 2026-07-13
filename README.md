@@ -1,8 +1,8 @@
-# Contribution 2: [Issue Title]
+# Contribution 2: Add panel toggles to View menu
 
 **Contribution Number:** 2  
-**Student:** [Your Name]  
-**Issue:** [GitHub issue link]  
+**Student:** Dylan Dang  
+**Issue:** https://github.com/OpenChemistry/avogadrolibs/issues/1497
 **Status:** Phase I
 
 ---
