@@ -3,6 +3,7 @@
 **Contribution Number:** 2  
 **Student:** Dylan Dang  
 **Issue:** https://github.com/OpenChemistry/avogadrolibs/issues/1497
+
 **Status:** Phase I
 
 ---
