@@ -10,7 +10,9 @@
 
 ## Why I Chose This Issue
 
-[1-2 paragraphs explaining why this issue interests you, how it matches your skills/learning goals, what you hope to learn]
+I chose this issue because it fixes a real usability problem in Avogadro. The feature already exists, but it is hidden behind a right click menu, so it is not very discoverable and can be frustrating if a panel gets closed by accident. I like issues like this because they improve the everyday experience of using the software, not just the underlying code.
+
+This also matches the kind of work I want to get better at, especially UI and UX work. I want to practice working with menu actions, visibility toggles, and keeping the UI state in sync across different ways of interacting with the interface. I also want to understand more about how Avogadro organizes its main window and manages panels and toolbars.
 
 ---
 
@@ -18,19 +20,21 @@
 
 ### Problem Description
 
-[In your own words, what's broken or missing?]
+Right now, panels and toolbars can only be shown or hidden through a right click context menu on the toolbar or panel header. That works, but it is not obvious or easy to discover. If a user hides something accidentally, it can be hard to find the control that brings it back.
+
+This issue is about making those visibility toggles easier to access by adding them to the View menu, probably under a Layout submenu or separate Toolbars and Panes submenus.
 
 ### Expected Behavior
 
-[What should happen?]
+The View menu should include checkable items for the available panels and toolbars. Selecting one should show or hide that UI element, and the menu state should always match the current visibility of the panel or toolbar.
 
 ### Current Behavior
 
-[What actually happens?]
+The only way to toggle these panels and toolbars is through the right click menu. Because of that, the feature is hidden from view and not very beginner friendly.
 
 ### Affected Components
 
-[Which parts of the codebase are involved?]
+This likely involves the Qt GUI code that builds the main menus and manages panel or toolbar visibility. It also affects the parts of the interface that expose dockable panels and toolbars, since their state needs to stay in sync with the new View menu entries.
 
 ---
 
