@@ -85,31 +85,117 @@ DashboardSkeleton.tsx
 
 ### Analysis
 
-[Your analysis of the root cause - what's causing the issue?]
+the loading feedback is *sighted-only*. An audit
+of all 26 `animate-spin` spinner sites (excluding tests) found **24 render a bare
+`<Loader2 className="animate-spin" />` icon with no `role="status"`, `aria-live`, or
+screen-reader text.** Screen-reader users get *no* announcement while GitHub data loads —
+which defeats the issue's own goal ("clear feedback during asynchronous operations") and
+violates the project's non-negotiable a11y stance (`CONTRIBUTING.md`, Pillar 2). The one
+correct example, `app/contributors/loading.tsx`, is the pattern to generalize.
 
 ### Proposed Solution
 
-[High-level description of your fix approach]
+Add a single reusable **accessible `Spinner`** component (`components/ui/Spinner.tsx`) that
+wraps `lucide-react`'s `Loader2` with `role="status"`, `aria-live="polite"`, an explicit
+`aria-label`, and an `aria-hidden` icon. Adopt it at GitHub-data fetch loaders that
+currently announce nothing — **PR Insights** and **CI Analytics** — so loading feedback
+reaches *all* users. This turns a scattered, silent-to-AT pattern into one tested,
+accessible primitive future fetch sites can reuse. Scope kept intentionally small (2 call
+sites) for a clean, reviewable diff; the remaining ~22 sites are a noted follow-up.
 
 ### Implementation Plan
 
-Using UMPIRE framework (adapted):
+**Understand:** Show clear feedback while GitHub data is fetched. The visual half is done;
+the missing half is making that feedback *perceivable by assistive technology* and
+*consistent* rather than re-hand-rolled per component.
 
-**Understand:** [Restate the problem]
+**Match — existing patterns reused (didn't reinvent):**
+- A11y pattern lifted from the in-repo model `app/contributors/loading.tsx`
+  (`role="status"` + `aria-live="polite"` + `aria-label`).
+- `.sr-only` utility already defined at `app/globals.css:435` — reused, not re-added.
+- Global `prefers-reduced-motion` rule (`app/globals.css:459-467`) already neutralises
+  `animate-spin`, so the component needs no bespoke reduced-motion handling.
+- Icon: `lucide-react` `Loader2`, the de-facto spinner already used at both call sites.
+- Test style mirrored from `components/dashboard/DashboardSkeleton.test.tsx`
+  (`render` + `describe/it` + `vitest`); a11y assertions via `@testing-library/jest-dom`
+  (`toHaveAccessibleName`, `toHaveAttribute`) already wired in `vitest.setup.ts`.
+- No new dependency; no SWR/react-query (repo intentionally uses plain `fetch`).
 
-**Match:** [What similar patterns/solutions exist in the codebase?]
+**Plan (step by step) — completed:**
+1. ✅ Added `components/ui/Spinner.tsx` — props `{ label, size, showLabel, className,
+   iconClassName, labelClassName }`, default `label="Loading"`; `<span role="status"
+   aria-live="polite" aria-label={label}>` wrapping an `aria-hidden` spinning `Loader2`
+   plus a visible (or `sr-only`) label.
+2. ✅ Adopted in `components/dashboard/PRInsights/PRInsightsClient.tsx` (loading branch,
+   L87) — `<Spinner label={t('dashboard.prInsights.loader')} />` (keeps the existing i18n
+   key) and `components/dashboard/CIAnalytics/CIAnalyticsClient.tsx` (loading branch, L71).
+3. ✅ Added tests: `components/ui/Spinner.test.tsx` (9 cases) and
+   `components/ui/Spinner.accessibility.test.tsx` (3 cases) — mirrors the repo's
+   suffixed-test convention.
+4. ⏭️ Follow-up (out of scope): migrate the remaining ~22 bare-spinner sites incrementally.
 
-**Plan:** [Step-by-step implementation plan]
-1. [Modify file X to do Y]
-2. [Add function Z]
-3. [Update tests]
+**Implement:**
+- Branch: `feat/2253-accessible-loading-states`.
+- Planned Conventional Commits (not yet committed):
+  - `feat(ui): add accessible Spinner with role=status and aria-label`
+  - `refactor(dashboard): use accessible Spinner in PR Insights and CI Analytics loaders`
+  - `test(ui): cover Spinner a11y (status role, accessible name, sr-only label)`
+- _Commit hashes / PR link to be added once committed and pushed._
 
-**Implement:** [Link to your branch/commits as you work]
+**Review — self-checklist against `CONTRIBUTING.md`:**
+- [x] a11y: loading state announced (`role="status"` + `aria-live` + `aria-label`), icon
+      `aria-hidden`, sr-only fallback present — "a11y is non-negotiable" satisfied.
+- [x] No new runtime dependency; reuses `Loader2`, Tailwind, and the existing `.sr-only`.
+- [x] Reduced-motion respected via the existing global CSS (no motion forced).
+- [x] `npm run typecheck` clean; new tests 12/12 pass; touched-suite 313/313 pass.
+- [ ] `npm run lint`, `npm run test` (full), `npm run test:coverage` — **still to run.**
+- [x] Change is small, backward-compatible, no new URL param, no unrelated formatting.
+- [ ] Commits created with the descriptive messages above — **still to do.**
 
-**Review:** [Self-review checklist - does it follow the project's contribution guidelines?]
+**Evaluate — verification:**
+- Automated (done): `Spinner.test.tsx` + `Spinner.accessibility.test.tsx` assert the
+  `status` role exists, is `aria-live="polite"`, exposes the label as accessible name
+  (`toHaveAccessibleName`), keeps the icon `aria-hidden`, honours `size`/class overrides,
+  and keeps text announced even when visually hidden. Re-ran the PR Insights + CI Analytics
+  suites (62 files / 313 tests) — all green after the swap.
+- Automated (pending): full `npm run test` + `npm run test:coverage` to confirm no wider
+  regression and coverage ≥ thresholds.
+- Manual (pending): `npm run dev`, open the dashboard PR-Insights / CI-Analytics tabs under
+  a throttled network, and confirm VoiceOver speaks the loading state, then completion.
 
-**Evaluate:** [How will you verify it works?]
+# Implementation Progress
 
+**Files added**
+- `components/ui/Spinner.tsx` — accessible loading indicator (new reusable primitive).
+- `components/ui/Spinner.test.tsx` — 9 unit tests.
+- `components/ui/Spinner.accessibility.test.tsx` — 3 a11y-focused tests.
+
+**Files modified**
+- `components/dashboard/PRInsights/PRInsightsClient.tsx` — replaced bare `Loader2` loader
+  (L87) with `<Spinner>`, dropped now-unused `Loader2` import.
+- `components/dashboard/CIAnalytics/CIAnalyticsClient.tsx` — same swap at L71; kept
+  `BarChart3` (still used by the empty-state), dropped `Loader2` from the import.
+
+**Key commits:** _pending — will list `feat(ui):…`, `refactor(dashboard):…`, `test(ui):…`
+hashes here after committing on `feat/2253-accessible-loading-states`._
+
+**Status:** implementation + typecheck + targeted tests done; lint, full suite, coverage,
+commits, and PR still outstanding (see Review checklist).
+
+1. **The issue was already largely done.** The naive "add a spinner" fix would have been a
+   duplicate. Rather than ship redundant code, I audited all 26 spinner sites, found the
+   real gap (24 announce nothing to assistive tech), and re-scoped to the accessibility
+   problem — and flagged for maintainers that the literal ask is already resolved.
+2. **`role="status"` doesn't derive its accessible name from text content.** My first tests
+   used `getByRole('status', { name: /…/ })` relying on child text; they failed because the
+   `status` role only computes an accessible name from an explicit label. Fixed by adding
+   `aria-label={label}` to the container — which *also* matches the repo's existing
+   `contributors/loading.tsx` pattern, so the fix improved consistency rather than inventing
+   a new one. Tests then passed 12/12.
+3. **Avoiding scope creep.** 24 sites need the same treatment, but migrating all of them
+   would bloat the diff and the review. Descoped to the 2 clearest GitHub-data loaders and
+   documented the rest as an explicit follow-up.
+   
 ---
 
 ## Testing Strategy
@@ -144,7 +230,7 @@ Using UMPIRE framework (adapted):
 ### Code Changes
 
 - **Files modified:** [List]
-- **Key commits:** [Links to important commits]
+- **Key commits:** https://github.com/dndangg/commitpulse/tree/feat/2253-accessible-loading-states
 - **Approach decisions:** [Why you chose certain approaches]
 
 ---
