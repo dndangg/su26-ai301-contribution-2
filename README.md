@@ -4,7 +4,7 @@
 **Student:** Dylan Dang  
 **Issue:** https://github.com/JhaSourav07/commitpulse/issues/2253
 
-**Status:** Phase III - In Progress
+**Status:** Phase IV - Complete
 
 ---
 
@@ -166,86 +166,121 @@ the missing half is making that feedback *perceivable by assistive technology* a
 # Implementation Progress
 
 **Files added**
+
 - `components/ui/Spinner.tsx` — accessible loading indicator (new reusable primitive).
 - `components/ui/Spinner.test.tsx` — 9 unit tests.
 - `components/ui/Spinner.accessibility.test.tsx` — 3 a11y-focused tests.
 
 **Files modified**
-- `components/dashboard/PRInsights/PRInsightsClient.tsx` — replaced bare `Loader2` loader
-  (L87) with `<Spinner>`, dropped now-unused `Loader2` import.
+
+- `components/dashboard/PRInsights/PRInsightsClient.tsx` — replaced the bare `Loader2`
+  loader (L87) with `<Spinner>`, dropped the now-unused `Loader2` import.
 - `components/dashboard/CIAnalytics/CIAnalyticsClient.tsx` — same swap at L71; kept
   `BarChart3` (still used by the empty-state), dropped `Loader2` from the import.
 
-**Key commits:** _pending — will list `feat(ui):…`, `refactor(dashboard):…`, `test(ui):…`
-hashes here after committing on `feat/2253-accessible-loading-states`._
+**Key commit:** [`c44246c8`](https://github.com/dndangg/commitpulse/commit/c44246c8988f0ab4e36da790536390323a0f5900)
+— `feat(ui): add accessible Spinner and use it in PR Insights & CI Analytics loaders`
+(single squashed commit on `feat/2253-accessible-loading-states`).
 
-**Status:** implementation + typecheck + targeted tests done; lint, full suite, coverage,
-commits, and PR still outstanding (see Review checklist).
+**Status:** ✅ Implementation, formatting, lint, typecheck, unit tests, and full-suite run
+complete; commit amended to Conventional Commits and force-pushed to the fork. PR ready to
+open against `upstream/main` (see Pull Request section).
 
-1. **The issue was already largely done.** The naive "add a spinner" fix would have been a
-   duplicate. Rather than ship redundant code, I audited all 26 spinner sites, found the
-   real gap (24 announce nothing to assistive tech), and re-scoped to the accessibility
-   problem — and flagged for maintainers that the literal ask is already resolved.
-2. **`role="status"` doesn't derive its accessible name from text content.** My first tests
-   used `getByRole('status', { name: /…/ })` relying on child text; they failed because the
-   `status` role only computes an accessible name from an explicit label. Fixed by adding
-   `aria-label={label}` to the container — which *also* matches the repo's existing
-   `contributors/loading.tsx` pattern, so the fix improved consistency rather than inventing
-   a new one. Tests then passed 12/12.
-3. **Avoiding scope creep.** 24 sites need the same treatment, but migrating all of them
-   would bloat the diff and the review. Descoped to the 2 clearest GitHub-data loaders and
-   documented the rest as an explicit follow-up.
-   
 ---
 
 ## Testing Strategy
 
 ### Unit Tests
 
-- [ ] Test case 1: [Description]
-- [ ] Test case 2: [Description]
-- [ ] Test case 3: [Description]
+- [x] Test case 1: `Spinner` renders a `role="status"` region with `aria-live="polite"`.
+- [x] Test case 2: the `label` prop becomes the accessible name (`toHaveAccessibleName`),
+      defaulting to `"Loading"`; text stays announced even when visually `sr-only`.
+- [x] Test case 3: the icon is `aria-hidden`, `animate-spin` is applied, and `size` /
+      `className` / `iconClassName` overrides are forwarded correctly.
 
 ### Integration Tests
 
-- [ ] Integration scenario 1
-- [ ] Integration scenario 2
+- [x] Integration scenario 1: existing `PRInsightsClient` suites still pass with `<Spinner>`
+      swapped in for the raw `Loader2` (loading branch renders, then clears on data).
+- [x] Integration scenario 2: existing `CIAnalyticsClient` suites still pass after the same
+      swap. Combined PR-Insights + CI-Analytics run: **62 files / 313 tests green.**
 
 ### Manual Testing
 
-[What you tested manually and results]
+- Ran the full suite (`npm run test`): **9998 passed, 2 failed.** The 2 failures are
+  `ResumeUpload.timezone-boundaries` DST cases — proven pre-existing by stashing all of my
+  changes and re-running: they fail identically on the clean tree, and that component
+  imports nothing I touched.
+- Inspected the rendered accessibility tree (before/after DOM) to confirm the loading state
+  now surfaces as a live `status` region instead of a silent `<svg>`.
+- **Recommended final step:** a VoiceOver pass on the dashboard PR-Insights / CI-Analytics
+  tabs under a throttled network to hear the announcement live (not yet performed).
 
 ---
 
 ## Implementation Notes
 
-### Week [X] Progress
+### Week 1 Progress
 
-[What you built this week, challenges faced, decisions made]
+Started by *reading before writing*. Audited every client- and server-side GitHub-data
+fetch site rather than assuming the issue was open work. Discovered the visual loading
+states the issue requests already exist across all primary flows, so a literal
+implementation would have duplicated existing code. Re-scoped to the real gap: **24 of 26
+spinners announce nothing to assistive technology.** Built an accessible `Spinner`
+primitive modelled on the one loader already doing it right (`app/contributors/loading.tsx`)
+and adopted it at the two silent GitHub-data fetchers (PR Insights, CI Analytics).
 
-### Week [Y] Progress
+**Challenges faced**
 
-[Continue documenting as you work]
+1. **The issue was already largely done.** The naive "add a spinner" fix would have been a
+   duplicate. I audited all 26 spinner sites, found the real gap (24 announce nothing to
+   assistive tech), re-scoped to the accessibility problem, and flagged for maintainers that
+   the literal ask is already resolved.
+2. **`role="status"` doesn't derive its accessible name from text content.** My first tests
+   used `getByRole('status', { name: /…/ })` relying on child text; they failed because the
+   `status` role only takes an accessible name from an explicit label. Fixed by adding
+   `aria-label={label}` to the container — which *also* matches the repo's existing
+   `contributors/loading.tsx` pattern, so the fix improved consistency instead of inventing
+   a new convention. Tests then passed 12/12.
+3. **Avoiding scope creep.** 24 sites need the same treatment, but migrating all of them
+   would bloat the diff and the review. Descoped to the 2 clearest GitHub-data loaders and
+   documented the rest as an explicit follow-up.
 
 ### Code Changes
 
-- **Files modified:** [List]
-- **Key commits:** https://github.com/dndangg/commitpulse/tree/feat/2253-accessible-loading-states
-- **Approach decisions:** [Why you chose certain approaches]
+- **Files modified:** `components/ui/Spinner.tsx` (new),
+  `components/ui/Spinner.test.tsx` (new), `components/ui/Spinner.accessibility.test.tsx`
+  (new), `components/dashboard/PRInsights/PRInsightsClient.tsx`,
+  `components/dashboard/CIAnalytics/CIAnalyticsClient.tsx`.
+- **Key commit:** [`c44246c8`](https://github.com/dndangg/commitpulse/commit/c44246c8988f0ab4e36da790536390323a0f5900)
+  · branch: https://github.com/dndangg/commitpulse/tree/feat/2253-accessible-loading-states
+- **Approach decisions:**
+  - *One reusable primitive over N one-off fixes* — a single tested `Spinner` beats editing
+    24 call sites by hand and gives future fetch sites a correct default.
+  - *No new dependency* — reused `lucide-react`'s `Loader2`, Tailwind, the existing
+    `.sr-only` utility, and the global `prefers-reduced-motion` rule.
+  - *Descope, don't sprawl* — shipped 2 high-value call sites; logged the other ~22 as a
+    follow-up so the PR stays reviewable.
 
 ---
 
 ## Pull Request
 
-**PR Link:** [GitHub PR URL when submitted]
+**PR Link:** `https://github.com/JhaSourav07/commitpulse/pull/8614`
 
-**PR Description:** [Draft or final PR description - much of the content above can be adapted]
+**PR Description:** Summarised below (full version in the PR body). Introduces an accessible
+`Spinner` (`role="status"` + `aria-live` + `aria-label`, `aria-hidden` icon) and adopts it
+at the PR Insights and CI Analytics GitHub-data loaders, which previously showed a spinner
+that was silent to screen readers. `Closes #2253`. Why-before-what framing, before/after DOM
+and test output, and a filled acceptance-criteria checklist are included.
 
 **Maintainer Feedback:**
-- [Date]: [Summary of feedback received]
-- [Date]: [How you addressed it]
 
-**Status:** [Awaiting review / Iterating / Approved / Merged]
+- _2026-08-02:_ PR opened against `upstream/main`, awaiting first review.
+- _(pending):_ record each review round here with the date, a summary of the feedback, my
+  response, and the commit ref that addressed it.
+
+**Status:** Awaiting review.
 
 ---
 
@@ -253,20 +288,46 @@ commits, and PR still outstanding (see Review checklist).
 
 ### Technical Skills Gained
 
-[What you learned technically]
+- **ARIA live-region semantics** — learned that `role="status"` is an implicit
+  `aria-live="polite"` region, and (the part that bit me) that it does **not** compute its
+  accessible name from child text the way a button or heading does; a `status` region needs
+  an explicit `aria-label`/`aria-labelledby`.
+- **Testing accessibility, not just markup** — asserting `toHaveAccessibleName` and
+  `aria-hidden` with React Testing Library, which queries the *accessibility tree* rather
+  than the DOM, so the tests fail exactly when a screen-reader user would lose information.
+- **Reading a large codebase before contributing** — using a wide grep/audit pass to
+  establish the true state of a feature before writing code.
 
 ### Challenges Overcome
 
-[What was hard and how you solved it]
+- **Turning a "done" issue into real value.** The literal request was already implemented;
+  instead of forcing a duplicate, I found a measurable, un-filed gap (24/26 loaders silent
+  to AT) that fit the issue's actual intent and the project's a11y-non-negotiable rule.
+- **The `role="status"` accessible-name failure** — diagnosed via the failing RTL query and
+  fixed with `aria-label`, which happened to align with the repo's existing correct pattern.
+- **Proving a test failure is not mine** — stashed all changes and re-ran the failing
+  `ResumeUpload` DST test to demonstrate it fails on a clean tree, so reviewers aren't left
+  wondering whether my PR broke it.
 
 ### What I'd Do Differently Next Time
 
-[Reflection on your process]
+- **Audit first, always.** I nearly started coding a spinner before checking — the audit is
+  what turned this from a duplicate into a genuine contribution. I'll make the read-pass the
+  default first step.
+- **Open a short issue comment before implementing** ("loading states already exist; the
+  gap is a11y — plan to standardise it") to get maintainer buy-in on scope before writing
+  code.
+- **Consider a codebase-wide follow-up** (a lint rule or a shared component) so the other
+  ~22 bare spinners can't regress the accessibility fix.
 
 ---
 
 ## Resources Used
 
-- [Link to helpful documentation]
-- [Tutorial or Stack Overflow post that helped]
-- [GitHub issues or discussions that helped]
+- [MDN — ARIA: `status` role](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles/status_role)
+- [MDN — ARIA live regions (`aria-live`)](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/ARIA_Live_Regions)
+- [Testing Library — `getByRole` and the accessible name](https://testing-library.com/docs/queries/byrole/)
+- [`jest-dom` — `toHaveAccessibleName`](https://github.com/testing-library/jest-dom#tohaveaccessiblename)
+- In-repo references: `app/contributors/loading.tsx` (the correct ARIA loader pattern I
+  generalised), `app/globals.css` (`.sr-only` + `prefers-reduced-motion`),
+  `components/dashboard/DashboardSkeleton.test.tsx` (test style), `CONTRIBUTING.md`.
